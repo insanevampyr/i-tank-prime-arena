@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Initial candidate only. The selected disposable storage must independently
+# Initial candidate only. The selected storage must independently
 # establish an empty head and CAS before any playable acknowledgement.
 const V3 = preload("res://scripts/rewards/minimal_character_snapshot_v3.gd")
 const Strip = preload("res://scripts/rewards/legacy_to_compact_v6_prototype.gd")
@@ -12,7 +12,7 @@ class Genesis extends PlayableCharacterPersistence:
 	func publish_prepared() -> Dictionary:
 		return {"success":false,"state":"initial_candidate_not_saved","durable":false}
 
-static func prepare(scope: String, seed_value: int) -> Dictionary:
+static func prepare(scope: String, seed_value: int, xp_multiplier: Variant = null) -> Dictionary:
 	var starter := PlayableCharacterAdmission.prepare_starter(&"vaelis_thorn",scope)
 	if not starter.success: return starter
 	var service := Genesis.new()
@@ -20,10 +20,11 @@ static func prepare(scope: String, seed_value: int) -> Dictionary:
 	service.storage = CharacterSaveStorage.new(OS.get_cache_dir().path_join("itank-storage-tests/minimal46c2_46k_genesis"))
 	# This creates source-authorized starting grants only, not a claimed imported
 	# verification result. Existing destination inspection/publication is separate.
-	var opened := service.open_verified_history(starter,{"success":true,"generations":[],"writer_locked":false,"pending_write":false,"profile_directory_exists":false},false,{})
+	var opened := service.open_verified_history(starter,{"success":true,"generations":[],"writer_locked":false,"pending_write":false,"profile_directory_exists":false},false,{},xp_multiplier)
 	if not opened.success: return opened
 	var session := ArenaCombatSession.new(seed_value,null,PrimeV3VerticalSliceFixture.ENCOUNTER_WAVE_ONE_GOBLINS,&"vaelis_thorn")
 	session._playable_persistence = service
+	session._run_reward_policy = service.get_run_reward_policy()
 	session.configure_battlefield(ArenaBattlefield.create_task16_test_arena())
 	var initialized := session.initialize_wave_one_goblins(Vector2i(14000000,8000000),Vector2i(17000000,8000000),false)
 	if not initialized.success: return initialized

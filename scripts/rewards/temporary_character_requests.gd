@@ -51,7 +51,7 @@ func admit_aggregate(owner: RefCounted) -> Dictionary:
 	var session: ArenaCombatSession = owner._session
 	var service: PlayableCharacterPersistence = owner._service
 	var allowed := OS.get_cache_dir().path_join("itank-storage-tests/minimal46c2_").replace("\\","/")
-	if session == null or service == null or service.storage == null or not service.storage._root.replace("\\","/").simplify_path().begins_with(allowed) or session._playable_persistence != service or service._minimal_transactions == null or service._minimal_transactions.get_ref() != owner: return fail("temporary_aggregate_binding_mismatch")
+	if session == null or service == null or service.storage == null or not (service.storage._root.replace("\\","/").simplify_path().begins_with(allowed) or CharacterSaveStorage.valid_compact_root(service.storage._root)) or session._playable_persistence != service or service._minimal_transactions == null or service._minimal_transactions.get_ref() != owner: return fail("temporary_aggregate_binding_mismatch")
 	if owner._gate == null or not owner._gate._attached() or owner._gate._item_context_required: return fail("temporary_gate_binding_mismatch")
 	var b: Dictionary = owner._current.copy()
 	_session = weakref(session); _service = weakref(service); _gate = owner._gate; _aggregate = weakref(owner)

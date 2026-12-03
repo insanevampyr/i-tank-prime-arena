@@ -36,7 +36,7 @@ func run() -> Array[String]:
 	return _failures
 
 func _scene() -> Node:
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	return scene
 

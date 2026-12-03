@@ -292,7 +292,7 @@ func check_first_browser_creation() -> void:
 	finish(scene)
 
 func make_scene() -> Node:
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	scene.get_node("CombatController").set_physics_process(false)
 	return scene

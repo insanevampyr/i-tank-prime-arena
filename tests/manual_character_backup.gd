@@ -14,7 +14,7 @@ func _initialize() -> void:
 
 func prepare() -> void:
 	DisplayServer.window_set_title("Arena 36L disposable desktop backup acceptance")
-	scene = (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	scene = (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
 	var controller: ArenaCombatController = scene.get_node("CombatController")
 	controller.set_physics_process(false)

@@ -61,7 +61,7 @@ func _multi_wave_refresh() -> Dictionary:
 	return {"snapshot":snapshot,"events":events,"digest":SyncStateDigest.compute(snapshot)}
 
 func _scene() -> Node:
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	return scene
 

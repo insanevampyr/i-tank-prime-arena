@@ -56,7 +56,7 @@ func _test_test_mode_selector_and_fresh_reset() -> void:
 	if tree == null:
 		_failures.append("SceneTree unavailable for Task 35I Test Mode UI coverage.")
 		return
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	tree.root.add_child(scene)
 	var controller := scene.get_node("CombatController") as ArenaCombatController
 	_expect_equal(controller.get_test_mode_state_for_testing().get("enabled"), false, "Normal Arena startup must remain outside developer Test Mode.")

@@ -52,7 +52,7 @@ func _test_simultaneous_and_critical_chain_mapping() -> void:
 
 
 func _test_duplicate_reset_and_layout_safety() -> void:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
@@ -93,7 +93,7 @@ func _test_mapper_is_pure_for_authoritative_state() -> void:
 
 
 func _test_two_second_lifetime_and_expiry() -> void:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:

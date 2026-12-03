@@ -1,7 +1,7 @@
 extends "res://scripts/ui/arena_combat_controller.gd"
 
-# Explicit alternate development scene ONLY. The default Arena scene and its
-# production admission/routing never reference this controller.
+# Reusable compact controller. Direct instantiation remains explicitly disposable;
+# the NORMAL subclass supplies its fixed application-owned selection and routing.
 const V3 = preload("res://scripts/rewards/minimal_character_snapshot_v3.gd")
 const Birth = preload("res://scripts/rewards/disposable_v3_creation.gd")
 const BrowserStore = preload("res://scripts/rewards/minimal_v3_browser_storage.gd")
@@ -28,15 +28,28 @@ var _new_boost: Button
 var _tools_toggle: Button
 var _tools_open := true
 
-func _ready() -> void:
+func _requested_slot() -> String:
 	var value := ""
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--arena-disposable-v3="): value = argument.trim_prefix("--arena-disposable-v3=")
-	if OS.has_feature("web"):
-		value = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('arena_disposable_v3')||''"))
-	var pattern := RegEx.new()
-	var compiled := pattern.compile("^[a-z0-9][a-z0-9-]{0,23}$")
-	_enabled = (OS.is_debug_build() or OS.has_feature("arena_disposable_v3")) and compiled == OK and pattern.search(value) != null
+	if OS.has_feature("web"):value = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('arena_disposable_v3')||''"))
+	return value
+
+func _allow_route(value:String)->bool:
+	var pattern:=RegEx.new()
+	return (OS.is_debug_build() or OS.has_feature("arena_disposable_v3")) and pattern.compile("^[a-z0-9][a-z0-9-]{0,23}$")==OK and pattern.search(value)!=null
+
+func _runtime_root()->String:
+	return OS.get_cache_dir().path_join("itank-storage-tests/minimal46c2_46k_"+_slot+"_"+_mode)
+
+func _browser_store(starter:Dictionary)->RefCounted:
+	return BrowserStore.new("itank-arena-disposable-v3-46j-46k-"+_slot+"-"+_mode.replace("_","-"),starter.source,starter.profile_id,_mode)
+
+func _birth()->Dictionary:return Birth.prepare(_mode,combat_seed)
+
+func _ready() -> void:
+	var value:=_requested_slot()
+	_enabled = _allow_route(value)
 	if not _enabled:
 		_player.set_physics_process(false)
 		_combat_status.text = "DISPOSABLE V3 DISABLED — requires an explicit test build/scene and slot."
@@ -133,7 +146,7 @@ func _open_test(create: bool) -> void:
 	var starter := PlayableCharacterAdmission.prepare_starter(&"vaelis_thorn",_mode)
 	if not starter.success: _test_failure(starter); return
 	if OS.has_feature("web"):
-		_route = BrowserStore.new("itank-arena-disposable-v3-46j-46k-"+_slot+"-"+_mode.replace("_","-"),starter.source,starter.profile_id,_mode)
+		_route = _browser_store(starter)
 		var queued: Dictionary = _route.begin_load(true)
 		if queued.get("state") != "pending": _test_failure(queued)
 	else:
@@ -150,11 +163,11 @@ func _complete_test_load(loaded: Dictionary) -> void:
 	var starter := PlayableCharacterAdmission.prepare_starter(&"vaelis_thorn",_mode)
 	var text: String = loaded.get("text","")
 	if _creating:
-		var birth := Birth.prepare(_mode,combat_seed)
+		var birth := _birth()
 		if not birth.success: _test_failure(birth); return
 		text = birth.text
 	_owner = CharacterPersistenceCoordinator.new(null)
-	var root := OS.get_cache_dir().path_join("itank-storage-tests/minimal46c2_46k_"+_slot+"_"+_mode)
+	var root := _runtime_root()
 	var opened := _owner.admit_minimal_snapshot_v3(text,starter.source,starter.profile_id,_mode,root,_make_test_player)
 	if not opened.success: _test_failure(opened); return
 	var attached: Dictionary
@@ -245,14 +258,18 @@ func _retry_test() -> void:
 	var result := _owner.begin_minimal_browser() if OS.has_feature("web") else _owner.publish_minimal_windows()
 	if result.get("state") != "pending": _finish_test_save(result)
 
+func _can_begin_test_new_run()->bool:
+	return _session.get_abandon_run_authorization().success
+func _next_test_run_multiplier()->int:
+	return 10 if _mode == "dev_normal" and _new_boost.button_pressed else 1
 func _ask_test_new_run() -> void:
-	if _owner == null or _browser_transition_blocked() or not _session.get_abandon_run_authorization().success: return
+	if _owner == null or _browser_transition_blocked() or not _can_begin_test_new_run(): return
 	_new_boost.visible = _mode == "dev_normal"; _new_boost.button_pressed = false
 	_new_dialog.popup_centered(Vector2i(600,230))
 
 func _confirm_test_new_run() -> void:
 	if _browser_transition_blocked(): return
-	var multiplier := 10 if _mode == "dev_normal" and _new_boost.button_pressed else 1
+	var multiplier := _next_test_run_multiplier()
 	var result := _owner.prepare_minimal_new_run(multiplier,func(quote: Dictionary): return {"confirmed":true,"binding":V3.V6.digest(quote)})
 	if _owner._minimal_owner._session != _session: _adopt_test_runtime()
 	if result.success or result.get("state") == "pending":
@@ -350,7 +367,7 @@ func _render_test_status() -> void:
 	_buttons.Create.disabled = _owner != null or pending; _buttons.Load.disabled = _owner != null or pending
 	_buttons.Save.disabled = _owner == null or pending or not _failed.is_empty()
 	_buttons.Retry.disabled = pending or _failed.is_empty()
-	_buttons.NewRun.disabled = _owner == null or pending or not _failed.is_empty() or not _session.get_abandon_run_authorization().success
+	_buttons.NewRun.disabled = _owner == null or pending or not _failed.is_empty() or not _can_begin_test_new_run()
 	_encounter_selector.disabled = true; _character_selector.disabled = true
 	if _backup_actions != null:
 		var container := _rewards_label.get_parent().get_node_or_null("CharacterBackupControls")

@@ -230,7 +230,7 @@ func _make_scene() -> Node:
 	if tree == null:
 		_failures.append("SceneTree unavailable for Task 31L label verification.")
 		return null
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	tree.root.add_child(scene)
 	var controller: ArenaCombatController = scene.get_node("CombatController")

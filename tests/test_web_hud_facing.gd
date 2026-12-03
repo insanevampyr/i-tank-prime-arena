@@ -33,7 +33,7 @@ func _test_web_export_filter_is_narrow_and_required_sources_exist() -> void:
 	_expect_true(excluded.split(",").has("tests/*"), "The published Web PCK must exclude development-only regression scripts.")
 	_expect_true(excluded.split(",").has("docs/*") and excluded.split(",").has(".github/*"), "The published Web PCK must exclude documentation and workflow sources.")
 	for required_path in [
-		"res://scenes/test_arena.tscn",
+		"res://scenes/legacy_arena.tscn",
 		"res://scripts/combat/arena_combat_session.gd",
 		"res://scripts/creatures/common_goblin_fixture.gd",
 		"res://data/characters/prime_v3_common_goblin.tres",
@@ -250,7 +250,7 @@ func _make_scene() -> Node:
 	if tree == null:
 		_failures.append("SceneTree unavailable for Task 31K presentation verification.")
 		return null
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	tree.root.add_child(scene)
 	var controller: ArenaCombatController = scene.get_node("CombatController")

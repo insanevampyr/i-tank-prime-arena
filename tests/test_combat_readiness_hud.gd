@@ -191,7 +191,7 @@ func _test_movement_running_and_attack_concurrency() -> void:
 
 
 func _test_scene_reset_focus_and_indicators() -> void:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:

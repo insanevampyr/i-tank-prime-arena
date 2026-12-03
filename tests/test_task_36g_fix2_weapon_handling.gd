@@ -163,7 +163,7 @@ func _test_wave_continuity_and_reset() -> void:
 
 
 func _test_player_controls() -> void:
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	tree.root.add_child(scene)
 	var controller := scene.get_node("CombatController") as ArenaCombatController

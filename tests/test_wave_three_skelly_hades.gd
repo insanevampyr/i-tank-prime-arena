@@ -354,7 +354,7 @@ func _test_launcher_and_presentation() -> void:
 	if tree == null:
 		_failures.append("SceneTree unavailable for Wave 3 launcher verification.")
 		return
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	tree.root.add_child(scene)
 	var controller := scene.get_node("CombatController") as ArenaCombatController

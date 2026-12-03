@@ -22,6 +22,7 @@ func run() -> Array[String]:
 	_test_state_machine_transition_contract()
 	_test_automatic_between_wave_recovery_is_prohibited()
 	_test_safe_downtime_preserves_authoritative_actor_state()
+	_test_final_active_microsecond_mana_boundary()
 	_test_multiplayer_deadline_uses_separate_authoritative_time()
 	_test_next_wave_control_presentation()
 	_test_reset_replays_wave_draws_and_history()
@@ -148,8 +149,17 @@ func _test_safe_downtime_preserves_authoritative_actor_state() -> void:
 		"maximum_capacity": 20,
 	}
 	var preserved := player_state.to_dictionary()
+	var active_timestamp_us := session.simulation.clock.get_elapsed_us()
+	_expect_equal(session.simulation.get_effective_wisdom(Fixture.PLAYER_ID, active_timestamp_us), 10, "This fixture must retain effective WIS 10.")
+	# The synthetic defeat is observed only after one final active microsecond.
+	# Arena #45D adds WIS integer fraction units per microsecond, plus one actor
+	# revision. Predict these exact fields; retain the complete actor comparison.
+	_expect_equal(preserved.get("progression", {}), {}, "The fixture starts without existing progression or recovery remainder.")
+	preserved["progression"] = {"mana_recovery_units": 10}
+	preserved["revision"] += 1
 	_forcibly_defeat_active_wave(session)
 	session.advance_by(1)
+	_expect_equal(session.simulation.clock.get_elapsed_us(), active_timestamp_us + 1, "Exactly one active microsecond precedes downtime; no wall-clock recovery is allowed.")
 	_expect_equal(session.get_encounter_state(), ArenaCombatSession.ENCOUNTER_BETWEEN_WAVE_DOWNTIME, "Wave victory must enter safe downtime automatically.")
 	_expect_equal(session.get_arena_wave_state().get("state"), ArenaWaveStateMachine.STATE_BETWEEN_WAVE_DOWNTIME, "Authoritative wave state must identify downtime explicitly.")
 	_expect_equal(player_state.to_dictionary(), preserved, "Entering downtime must preserve HPC, Mana, AP, equipment, held materials, injuries, effects and Force Shield capacity exactly.")
@@ -169,6 +179,32 @@ func _test_safe_downtime_preserves_authoritative_actor_state() -> void:
 	_expect_equal(session.get_encounter_state(), ArenaCombatSession.ENCOUNTER_READY, "RESET must return the development fixture to READY without implying persistent-profile deletion.")
 	_expect_equal(session.get_arena_wave_state().get("current_wave_id"), "wave_1", "Wave fixture RESET must return to its configured starting wave.")
 	_expect_true(session.get_actor_state(Fixture.PLAYER_ID).persistent_damage_shields.is_empty(), "RESET must reconstruct fresh temporary encounter state rather than carrying the prior run's shield.")
+
+
+func _test_final_active_microsecond_mana_boundary() -> void:
+	var session := ArenaCombatSession.new(47_102, null, Fixture.ENCOUNTER_WAVE_ONE_GOBLINS, Fixture.PLAYER_CHARACTER_VAELIS)
+	_expect_true(session.initialize_wave_one_goblins(PLAYER_POSITION, OPPONENT_POSITION, true).get("success", false), "The exact Mana boundary fixture must initialize.")
+	var player := session.get_actor_state(Fixture.PLAYER_ID)
+	var maximum: int = session.simulation.get_actor_definition(Fixture.PLAYER_ID).resource_maxima.mana
+	player.resources["mana"] = maximum - 1
+	player.progression["mana_recovery_units"] = 119_999_990
+	var expected := player.to_dictionary()
+	expected["resources"]["mana"] = maximum
+	expected["progression"]["mana_recovery_units"] = 0
+	expected["revision"] += 1
+	_forcibly_defeat_active_wave(session)
+	session.advance_by(1)
+	_expect_equal(session.get_encounter_state(), ArenaCombatSession.ENCOUNTER_BETWEEN_WAVE_DOWNTIME, "The final active recovery boundary must end in downtime.")
+	_expect_equal(player.to_dictionary(), expected, "Only the final active microsecond can complete one Mana; all unrelated actor state stays exact.")
+	var frozen_clock := session.simulation.clock.get_elapsed_us()
+	var frozen_events := session.get_resolved_event_count()
+	session.advance_by(300_000_000)
+	_expect_equal(player.to_dictionary(), expected, "Downtime cannot add fractions, refill again or change progression after the exact boundary.")
+	_expect_equal(session.simulation.clock.get_elapsed_us(), frozen_clock, "Downtime cannot advance the Mana clock.")
+	_expect_equal(session.get_resolved_event_count(), frozen_events, "Downtime cannot generate another recovery event.")
+	_expect_true(session.request_next_wave().get("success", false), "The boundary fixture must advance through the original NEXT WAVE API.")
+	_expect_equal(player.to_dictionary(), expected, "NEXT WAVE cannot grant any additional recovery or progression.")
+	_expect_equal(session.simulation.clock.get_elapsed_us(), frozen_clock, "NEXT WAVE cannot accrue recovery time.")
 
 
 func _test_multiplayer_deadline_uses_separate_authoritative_time() -> void:
@@ -205,7 +241,7 @@ func _test_next_wave_control_presentation() -> void:
 	if tree == null:
 		_failures.append("SceneTree unavailable for NEXT WAVE control verification.")
 		return
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	tree.root.add_child(scene)
 	var controller := scene.get_node("CombatController") as ArenaCombatController

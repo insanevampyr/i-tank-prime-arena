@@ -3,7 +3,7 @@ extends RefCounted
 func run() -> Array[String]:
 	var failures: Array[String] = []
 	var tree := Engine.get_main_loop() as SceneTree
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	tree.root.add_child(scene)
 	var controller := scene.get_node("CombatController") as ArenaCombatController
 	var session := controller.get_combat_session_for_testing()
@@ -110,7 +110,7 @@ func _batch_replay(seed_value: int) -> Dictionary:
 func _profile_encounters(tree: SceneTree) -> void:
 	for character: StringName in [&"uncommon_guard", &"vaelis_thorn"]:
 		for wave in [1, 3, 4]:
-			var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+			var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 			tree.root.add_child(scene)
 			var controller := scene.get_node("CombatController") as ArenaCombatController
 			var selected := controller.select_player_character_for_testing(character)

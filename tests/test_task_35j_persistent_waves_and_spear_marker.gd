@@ -164,7 +164,7 @@ func _test_dropped_spear_marker_is_presentation_only() -> void:
 	if tree == null:
 		_failures.append("SceneTree unavailable for Task 35J spear-marker coverage.")
 		return
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	tree.root.add_child(scene)
 	var controller := scene.get_node("CombatController") as ArenaCombatController
 	var selected := controller.select_test_wave_for_testing(5)
@@ -196,7 +196,11 @@ func _test_dropped_spear_marker_is_presentation_only() -> void:
 		controller.update_presentation_for_testing()
 		_expect_equal(controller.get_dropped_spear_marker_count_for_testing(), 1, "Repeated redraws must not duplicate the dropped-spear marker.")
 		var position: Array = item.get("position_microfeet", [])
-		var expected_pixels := Vector2(float(position[0]), float(position[1])) / 1_000_000.0 * 24.0
+		# World positions stay in feet; responsive presentation fits the approved
+		# 48-by-27-foot extent to this viewport instead of assuming 24 px/foot.
+		var pixels_per_foot: float = ArenaResponsiveLayout.calculate_battlefield_presentation(scene.get_viewport().get_visible_rect().size)["pixels_per_foot"]
+		_expect_equal(controller._player.pixels_per_foot, pixels_per_foot, "The renderer must use the approved viewport world scale.")
+		var expected_pixels := Vector2(float(position[0]), float(position[1])) / 1_000_000.0 * pixels_per_foot
 		_expect_equal(controller.get_dropped_spear_marker_position_for_testing(item_id), expected_pixels, "The marker must use the exact authoritative landing coordinate.")
 		_expect_equal(session.simulation.get_state_snapshot(), before, "Rendering the marker must not mutate simulation state or RNG.")
 		# Retrieval requires a collision-legal adjacent position; the spear may

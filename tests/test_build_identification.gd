@@ -22,7 +22,7 @@ func run() -> Array[String]:
 	for protected: String in ["assets/Rare Human Warrior (Boss).doc","character saves/save.json","tmp/owner.txt","builds/web/index.pck"]:
 		check(not Exporter.BuildExport.input_path(protected) and not collected.source_files.has(protected),"Protected/generated data is excluded before any content hashing.")
 	check(collected == Exporter.BuildExport.collect(),"Repeated metadata collection is deterministic without source changes.")
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	var c: ArenaCombatController = scene.get_node("CombatController")
 	c.set_physics_process(false)

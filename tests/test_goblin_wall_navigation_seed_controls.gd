@@ -87,7 +87,7 @@ func _test_seeded_counts_and_history_are_reproducible() -> void:
 
 
 func _test_seed_ui_validation_lock_and_reset_semantics() -> void:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:

@@ -69,7 +69,7 @@ func _rewards(mode: String, xp_multiplier: Variant = null) -> Dictionary:
 func _test_run_bound_reward_policy() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	for multiplier: int in [1, 10]:
-		var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+		var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 		tree.root.add_child(scene)
 		var controller: ArenaCombatController = scene.get_node("CombatController")
 		controller.select_player_character_for_testing(Fixture.PLAYER_CHARACTER_VAELIS)
@@ -184,7 +184,7 @@ func _potion_replay() -> Dictionary:
 
 func _test_developer_launcher() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	tree.root.add_child(scene)
 	var controller := scene.get_node("CombatController") as ArenaCombatController
 	for index in range(8):

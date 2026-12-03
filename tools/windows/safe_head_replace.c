@@ -1,8 +1,11 @@
-/* 46I-1 disposable prerequisite ONLY. No character format or gameplay authority.
+/* Compact head replacement only. No character format or gameplay authority.
  * Build from reviewed source; direct executable, no shell or external DLL.
- * Fixed sentinel names and LOCALAPPDATA test prefix deliberately prevent routing
- * to production. No remove-then-move or copy/delete fallback exists.
+ * Fixed filenames and exact app/test root allowlists constrain every operation.
+ * No remove-then-move or copy/delete fallback exists.
  */
+#ifndef ARENA_V3_APP_NAME
+#define ARENA_V3_APP_NAME L"ITank Prime Arena"
+#endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
@@ -36,9 +39,21 @@ static BOOL context(const WCHAR *input) {
     if (!n || n >= PATH_CAP) return FALSE;
     swprintf_s(prefix, PATH_CAP, L"%s\\itank-storage-tests\\minimal46i1_", local);
     n = GetFullPathNameW(input, PATH_CAP, full, NULL);
-    if (!n || n >= PATH_CAP || wcslen(full) >= MAX_PATH - 40 ||
-        _wcsnicmp(full, prefix, wcslen(prefix)) ||
-        wcschr(full + wcslen(prefix), L'\\') || wcschr(full + wcslen(prefix), L'/')) return FALSE;
+    if (!n || n >= PATH_CAP || wcslen(full) >= MAX_PATH - 40) return FALSE;
+    BOOL disposable = !_wcsnicmp(full, prefix, wcslen(prefix)) &&
+        !wcschr(full + wcslen(prefix), L'\\') && !wcschr(full + wcslen(prefix), L'/');
+    if (!disposable) {
+        n = GetEnvironmentVariableW(L"APPDATA", local, PATH_CAP);
+        if (!n || n >= PATH_CAP) return FALSE;
+        swprintf_s(prefix, PATH_CAP, L"%s\\Godot\\app_userdata\\%s\\compact_v3_characters\\", local, ARENA_V3_APP_NAME);
+        if (_wcsnicmp(full,prefix,wcslen(prefix))) return FALSE;
+        const WCHAR *part = full + wcslen(prefix);
+        if (!wcsncmp(part,L"normal\\",7)) part+=7;
+        else if (!wcsncmp(part,L"dev_normal\\",11)) part+=11;
+        else return FALSE;
+        if (wcslen(part)!=64) return FALSE;
+        for (int i=0;i<64;i++) if (!((part[i]>=L'0'&&part[i]<=L'9')||(part[i]>=L'a'&&part[i]<=L'f'))) return FALSE;
+    }
     HANDLE h = CreateFileW(full, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
                           NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
     if (h == INVALID_HANDLE_VALUE) return FALSE;

@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Disposable 46I transport ONLY. Existing coordinator owns gameplay authority.
+# Compact v3 transport. Explicit application roots and original disposable roots only.
 const V3 = preload("res://scripts/rewards/minimal_character_snapshot_v3.gd")
 const Scan = preload("res://scripts/rewards/character_backup_contract.gd")
 const FORMAT := "itank_arena_disposable_v3_windows_head"
@@ -11,6 +11,7 @@ var scope := ""
 var source: CombatCharacterDefinitionResource
 var executable := ""
 var executable_hash := ""
+var production := false
 var guard: CharacterSaveStorage
 var diagnostic_hook: Callable
 var fault := ""
@@ -21,12 +22,17 @@ func _init(path: String, definition: CombatCharacterDefinitionResource, identity
 	var p := path.replace("\\","/").simplify_path()
 	var parent := OS.get_cache_dir().replace("\\","/").path_join("itank-storage-tests")
 	var e := exe.replace("\\","/").simplify_path()
-	if OS.get_name() != "Windows" or OS.has_feature("web") or p.get_base_dir() != parent or not p.get_file().begins_with("minimal46i1_"): return
+	production = CharacterSaveStorage.valid_compact_root(p) and p.get_file()!="ownership"
+	if OS.get_name() != "Windows" or OS.has_feature("web"): return
+	if not production and (p.get_base_dir() != parent or not p.get_file().begins_with("minimal46i1_")): return
 	if definition == null or not CharacterSaveStorage._valid_id(identity) or namespace_id not in ["normal","dev_normal"]: return
-	if not e.begins_with(OS.get_environment("TEMP").replace("\\","/").path_join("arena46i1_")) or e.get_file() != "safe_head_replace.exe" or not V3.V6._hash(digest) or FileAccess.get_sha256(e) != digest: return
+	if production:
+		if e != ProjectSettings.globalize_path("res://native/windows/safe_head_replace.exe").replace("\\","/"): return
+	elif not e.begins_with(OS.get_environment("TEMP").replace("\\","/").path_join("arena46i1_")) or e.get_file() != "safe_head_replace.exe" or not V3.V6._hash(digest) or FileAccess.get_sha256(e) != digest: return
+	if e.get_file()!="safe_head_replace.exe" or not V3.V6._hash(digest) or FileAccess.get_sha256(e)!=digest:return
 	root = p; profile = identity; scope = namespace_id; source = definition.duplicate(true)
 	executable = e; executable_hash = digest
-	guard = CharacterSaveStorage.new(root.path_join("ownership"))
+	guard = CharacterSaveStorage.compact_writer_guard(root.path_join("ownership")) if production else CharacterSaveStorage.new(root.path_join("ownership"))
 
 func valid() -> bool:
 	return not root.is_empty() and guard != null and FileAccess.get_sha256(executable) == executable_hash
@@ -112,6 +118,7 @@ func load_current() -> Dictionary:
 	if good_c and good_r and c.text != r.text: return fail("latest_replica_conflict")
 	var decoded := V3.decode(text,source,profile,scope)
 	if not decoded.success: return fail("selected_record_invalid",decoded)
+	if production and root!=CharacterSaveStorage.compact_root().path_join(scope).path_join(String(decoded.snapshot.copy().epoch).sha256_text()):return fail("selected_instance_epoch_mismatch")
 	if _head_text(decoded.snapshot,text) != selected.head_text: return fail("selected_record_head_mismatch")
 	var fresh := _head()
 	if not fresh.success or fresh.head_text != selected.head_text: return fail("head_changed_during_readback")
@@ -133,6 +140,7 @@ func publish(text: String, expected: String, owner: String) -> Dictionary:
 	var started := Time.get_ticks_usec()
 	var candidate := V3.decode(text,source,profile,scope)
 	if not candidate.success: return fail("invalid_candidate",candidate)
+	if production and root!=CharacterSaveStorage.compact_root().path_join(scope).path_join(String(candidate.snapshot.copy().epoch).sha256_text()):return fail("selected_instance_epoch_mismatch")
 	var head_text := _head_text(candidate.snapshot,text)
 	var digest := text.sha256_text()
 	var current := load_current()

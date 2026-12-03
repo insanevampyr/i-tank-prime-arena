@@ -273,7 +273,7 @@ func _test_normal_and_test_mode_ui_boundaries() -> void:
 	if tree == null:
 		_failures.append("SceneTree unavailable for Task 36A reward-interface coverage.")
 		return
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	tree.root.add_child(scene)
 	var controller := scene.get_node("CombatController") as ArenaCombatController
 	var session := controller.get_combat_session_for_testing()
@@ -287,7 +287,7 @@ func _test_normal_and_test_mode_ui_boundaries() -> void:
 	_expect_true(controller.get_rewards_panel_text_for_testing().contains("WAVE REWARDS"), "The downtime interface must expose wave and cumulative reward accounting.")
 	tree.root.remove_child(scene)
 	scene.free()
-	var test_scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var test_scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	tree.root.add_child(test_scene)
 	var test_controller := test_scene.get_node("CombatController") as ArenaCombatController
 	var selected := test_controller.select_test_wave_for_testing(1)

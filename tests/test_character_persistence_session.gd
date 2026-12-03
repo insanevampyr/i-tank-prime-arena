@@ -185,7 +185,7 @@ func _test_live_checkpoint_failure() -> void:
 	_expect(session.get_encounter_state() == ArenaCombatSession.ENCOUNTER_BETWEEN_WAVE_DOWNTIME,"Failed persistence must leave completed-wave downtime intact.")
 
 func _test_actual_status_presentation() -> void:
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	var controller := scene.get_node("CombatController") as ArenaCombatController
 	_expect(controller._combat_status.text.contains("Progress not saved"),"Actual gameplay status must explicitly identify ephemeral progression.")

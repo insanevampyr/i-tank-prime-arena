@@ -45,7 +45,7 @@ func _test_incremental_cursor_preserves_authoritative_history() -> void:
 
 
 func _test_floating_text_filters_non_presentable_events() -> void:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
@@ -65,7 +65,7 @@ func _test_floating_text_filters_non_presentable_events() -> void:
 
 
 func _test_transcript_cache_refreshes_only_when_history_changes() -> void:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:

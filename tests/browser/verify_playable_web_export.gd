@@ -46,7 +46,7 @@ func _initialize() -> void:
 	if not safe_management:
 		fail("Stale Web export: missing shared READY advancement eligibility.")
 		return
-	var scene := (ResourceLoader.load("res://scenes/test_arena.tscn", "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).get_state()
+	var scene := (ResourceLoader.load("res://scenes/legacy_arena.tscn", "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).get_state()
 	var visible_lines := 0
 	for index in range(scene.get_node_count()):
 		if String(scene.get_node_path(index)).trim_prefix("./") != "HUD/UI/CombatStatus": continue
@@ -58,7 +58,7 @@ func _initialize() -> void:
 	call_deferred("verify_backup_controls")
 
 func verify_backup_controls() -> void:
-	var scene: Node = load("res://scenes/test_arena.tscn").instantiate()
+	var scene: Node = load("res://scenes/legacy_arena.tscn").instantiate()
 	root.add_child(scene)
 	var controller = scene.get_node("CombatController")
 	controller.set_physics_process(false)

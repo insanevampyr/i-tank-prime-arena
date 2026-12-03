@@ -8,7 +8,35 @@ var _writers := {}
 var _restore_fault := ""
 
 
-func _init(isolated_test_directory: String = "") -> void:
+# Explicit compact ownership only. Invalid input remains invalid, including on reopen.
+static func compact_writer_guard(path: String) -> CharacterSaveStorage:
+	return CharacterSaveStorage.new(path,true)
+
+static func compact_root() -> String:
+	return OS.get_user_data_dir().replace("\\","/").path_join("compact_v3_characters")
+
+static func valid_compact_root(path: String) -> bool:
+	if path.is_empty() or not path.is_absolute_path(): return false
+	var normalized := path.replace("\\","/")
+	if normalized != normalized.simplify_path(): return false
+	var relative := normalized.trim_prefix(compact_root()+"/")
+	if relative == normalized: return false
+	var parts := relative.split("/")
+	if parts.size() not in [2,3] or parts[0] not in ["normal","dev_normal"]: return false
+	if parts[1].length()!=64 or parts[1]!=parts[1].to_lower() or not parts[1].is_valid_hex_number(false): return false
+	if parts.size()==3 and parts[2]!="ownership": return false
+	var cursor:=compact_root()
+	for index in range(parts.size()+1):
+		var parent:=DirAccess.open(cursor.get_base_dir())
+		if parent!=null and parent.is_link(cursor.get_file()):return false
+		if FileAccess.file_exists(cursor) and not DirAccess.dir_exists_absolute(cursor):return false
+		if index<parts.size():cursor=cursor.path_join(parts[index])
+	return true
+
+func _init(isolated_test_directory: String = "", compact_v3_guard: bool = false) -> void:
+	if compact_v3_guard:
+		_root = isolated_test_directory.replace("\\","/") if valid_compact_root(isolated_test_directory) else ""
+		return
 	_root = DEFAULT_ROOT
 	if not isolated_test_directory.is_empty():
 		var allowed := OS.get_cache_dir().path_join("itank-storage-tests").simplify_path() + "/"

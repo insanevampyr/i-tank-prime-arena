@@ -65,7 +65,7 @@ func _test_all_wave_counts_advance_responsively() -> void:
 
 
 func _test_hpc_display_retains_definition_hpm() -> void:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:

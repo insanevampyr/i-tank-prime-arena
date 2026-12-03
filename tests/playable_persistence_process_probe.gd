@@ -17,7 +17,7 @@ func _verify_profile() -> void:
 	if not saved.get("success",false):
 		quit(3)
 		return
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
 	var controller: ArenaCombatController = scene.get_node("CombatController")
 	var selected := controller.select_player_character_for_testing(&"vaelis_thorn")

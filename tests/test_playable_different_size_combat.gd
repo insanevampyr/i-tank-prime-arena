@@ -115,7 +115,7 @@ func _test_scene_selector_and_reset() -> void:
 		var selector_rect: Rect2 = metrics["encounter_selector_rect"]
 		_expect_true(Rect2(Vector2.ZERO, viewport_size).encloses(selector_rect), "Duel selector must remain inside the %s viewport." % viewport_size)
 		_expect_true(not selector_rect.intersects(metrics["log_button_rect"]), "Duel selector must not overlap FULL LOG at %s." % viewport_size)
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:

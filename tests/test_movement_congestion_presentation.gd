@@ -174,7 +174,7 @@ func _make_scene() -> Node:
 	if tree == null:
 		_failures.append("SceneTree unavailable for Task 31J presentation verification.")
 		return null
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	tree.root.add_child(scene)
 	return scene

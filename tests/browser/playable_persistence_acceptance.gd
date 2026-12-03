@@ -43,7 +43,7 @@ func _process(_delta: float) -> void:
 	busy = false
 
 func make_scene() -> void:
-	scene = (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	scene = (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	add_child(scene)
 	controller = scene.get_node("CombatController")
 	# Combat time is explicit; real player physics stays enabled to verify the

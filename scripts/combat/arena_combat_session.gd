@@ -3061,7 +3061,7 @@ func _run_goblin_wave_behavior() -> void:
 	for actor_id: String in _wave_enemy_actor_ids():
 		var goblin_id := StringName(actor_id)
 		var goblin_state := simulation.get_actor_state(goblin_id)
-		if goblin_state == null or goblin_state.current_hpc == null or int(goblin_state.current_hpc) <= 0:
+		if simulation.is_actor_retired(goblin_id) or goblin_state == null or goblin_state.current_hpc == null or int(goblin_state.current_hpc) <= 0:
 			_release_goblin_navigation_state(goblin_id)
 			statuses.append("%s:defeated" % actor_id)
 			continue
@@ -3357,6 +3357,7 @@ func _build_goblin_approach_path(goblin_id: StringName) -> Dictionary:
 			"signature": navigation_signature,
 			"reason": String(path_result.get("reason", "no_legal_path")),
 			"target":target_state.position_microfeet,"origin":goblin_state.position_microfeet,"retry_round":simulation.clock.get_round_index(),
+			"blockers":_goblin_navigation_blockers(goblin_id,target_state.position_microfeet),
 		}
 	return path_result
 
@@ -3381,7 +3382,7 @@ func _ensure_current_goblin_path(goblin_id: StringName) -> Dictionary:
 		var cached_failure: Dictionary = _goblin_failed_path_cache.get(key, {})
 		var failure_target: Vector2i = cached_failure.get("target",target_state.position_microfeet)
 		var target_change := target_state.position_microfeet-failure_target
-		var deferred: bool = cached_failure.get("retry_round",-1) == simulation.clock.get_round_index() and cached_failure.get("origin") == simulation.get_actor_state(goblin_id).position_microfeet and target_change.length_squared() < OPPONENT_REPATH_DISTANCE_MICROFEET*OPPONENT_REPATH_DISTANCE_MICROFEET
+		var deferred: bool = cached_failure.get("blockers",{}) == _goblin_navigation_blockers(goblin_id,target_state.position_microfeet) and cached_failure.get("retry_round",-1) == simulation.clock.get_round_index() and cached_failure.get("origin") == simulation.get_actor_state(goblin_id).position_microfeet and target_change.length_squared() < OPPONENT_REPATH_DISTANCE_MICROFEET*OPPONENT_REPATH_DISTANCE_MICROFEET
 		if not signature.is_empty() and (String(cached_failure.get("signature", "")) == signature or deferred):
 			_goblin_failed_path_cache_hits[key] = int(_goblin_failed_path_cache_hits.get(key, 0)) + 1
 			return {
@@ -3455,6 +3456,15 @@ func _wait_goblin_staging(actor_id: StringName) -> void:
 	_goblin_staging[key].reason = "route_obstructed"
 	_goblin_staging[key].retry_round = simulation.clock.get_round_index()
 	_goblin_staging[key].destination = null
+
+
+# Failed-route throttling may survive minor target motion, but never a changed
+# living blocker or reservation. This cache is navigation intent, not save data.
+func _goblin_navigation_blockers(actor_id: StringName, target: Vector2i) -> Dictionary:
+	var occupancy := _actor_occupancy_with_goblin_reservations(actor_id,target)
+	occupancy.erase(String(actor_id))
+	occupancy.erase(String(Fixture.PLAYER_ID))
+	return occupancy
 
 
 func _goblin_navigation_state_signature(goblin_id: StringName, target_position: Vector2i, reach_microfeet: int = -1) -> String:
@@ -3545,7 +3555,7 @@ func _actor_occupancy_with_goblin_reservations(mover_id: StringName, target_posi
 	for key: String in _goblin_staging:
 		if key == String(mover_id) or not _goblin_staging[key].get("destination") is Vector2i: continue
 		var state := simulation.get_actor_state(StringName(key))
-		if state == null or int(state.current_hpc) <= 0: continue
+		if simulation.is_actor_retired(StringName(key)) or state == null or int(state.current_hpc) <= 0: continue
 		var remembered: Vector2i = _goblin_path_targets.get(key,target_position)
 		occupancy["staging_reservation:"+key] = _goblin_staging[key].destination+target_position-remembered
 	for actor_key: Variant in _goblin_attack_destinations.keys():
@@ -3553,7 +3563,7 @@ func _actor_occupancy_with_goblin_reservations(mover_id: StringName, target_posi
 		if String(mover_id) == other_key:
 			continue
 		var other_state := simulation.get_actor_state(StringName(other_key))
-		if other_state == null or other_state.current_hpc == null or int(other_state.current_hpc) <= 0:
+		if simulation.is_actor_retired(StringName(other_key)) or other_state == null or other_state.current_hpc == null or int(other_state.current_hpc) <= 0:
 			continue
 		var reserved: Vector2i = _goblin_attack_destinations[other_key]
 		var remembered_target: Variant = _goblin_path_targets.get(other_key, target_position)
@@ -3570,7 +3580,8 @@ func _advance_goblin_movement(delta_us: int) -> void:
 		var goblin_id := StringName(actor_id)
 		var goblin_state := simulation.get_actor_state(goblin_id)
 		var movement_model: PrimeMovementModel = _goblin_movement_models.get(actor_id)
-		if goblin_state == null or movement_model == null or goblin_state.current_hpc == null or int(goblin_state.current_hpc) <= 0:
+		if simulation.is_actor_retired(goblin_id) or goblin_state == null or movement_model == null or goblin_state.current_hpc == null or int(goblin_state.current_hpc) <= 0:
+			_release_goblin_navigation_state(goblin_id)
 			continue
 		if goblin_state.conditions.has("prone") or goblin_state.critical_stagger_until_us > simulation.clock.get_elapsed_us():
 			movement_model.set_prone(goblin_state.conditions.has("prone"))
@@ -3964,7 +3975,7 @@ func _actor_occupancy() -> Dictionary:
 	for actor_snapshot: Dictionary in simulation.get_state_snapshot().get("actors", []):
 		var actor_id := StringName(actor_snapshot.get("state", {}).get("actor_id", ""))
 		var state := simulation.get_actor_state(actor_id)
-		if state == null:
+		if simulation.is_actor_retired(actor_id) or state == null:
 			continue
 		if state.current_hpc != null and int(state.current_hpc) <= 0:
 			continue
@@ -3977,7 +3988,7 @@ func _actor_spatial_occupancy() -> Dictionary:
 	for actor_snapshot: Dictionary in simulation.get_state_snapshot().get("actors", []):
 		var actor_id := StringName(actor_snapshot.get("state", {}).get("actor_id", ""))
 		var state := simulation.get_actor_state(actor_id)
-		if state == null or (state.current_hpc != null and int(state.current_hpc) <= 0):
+		if simulation.is_actor_retired(actor_id) or state == null or (state.current_hpc != null and int(state.current_hpc) <= 0):
 			continue
 		occupancy[String(actor_id)] = Vector3i(state.position_microfeet.x, state.position_microfeet.y, state.elevation_microfeet)
 	return occupancy
@@ -3991,7 +4002,7 @@ func _actor_planar_occupancy_at_elevation(mover_id: StringName, elevation_microf
 		if actor_id == mover_id:
 			continue
 		var state := simulation.get_actor_state(actor_id)
-		if state == null or (state.current_hpc != null and int(state.current_hpc) <= 0):
+		if simulation.is_actor_retired(actor_id) or state == null or (state.current_hpc != null and int(state.current_hpc) <= 0):
 			continue
 		if absi(state.elevation_microfeet - elevation_microfeet) >= minimum_separation:
 			continue

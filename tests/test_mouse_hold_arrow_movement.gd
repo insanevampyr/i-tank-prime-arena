@@ -198,7 +198,7 @@ func _test_mouse_hold_frame_independence_and_convergence() -> void:
 
 
 func _make_ready_scene() -> Node:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:

@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Dormant coordinator-owned prototype. Only disposable cache contexts may open.
+# Coordinator-owned compact transactions. Explicit app-owned or disposable contexts only.
 # Runtime rules remain in the original session/ledger/service. No storage API.
 const Codec = preload("res://scripts/rewards/minimal_character_snapshot.gd")
 const V6 = preload("res://scripts/rewards/compact_character_v6_prototype.gd")
@@ -57,7 +57,7 @@ var _browser_transition_dispatch := false
 func admit(text: String, source: CombatCharacterDefinitionResource, profile: String, scope: String, root: String, version: int = 1, player_factory: Callable = Callable()) -> Dictionary:
 	if OS.get_thread_caller_id() != OS.get_main_thread_id(): return fail("minimal_requires_main_thread")
 	var allowed := OS.get_cache_dir().path_join("itank-storage-tests/minimal46c2_").replace("\\","/")
-	if not root.replace("\\","/").simplify_path().begins_with(allowed): return fail("disposable_minimal_context_required")
+	if not root.replace("\\","/").simplify_path().begins_with(allowed) and not CharacterSaveStorage.valid_compact_root(root): return fail("disposable_minimal_context_required")
 	_root = root
 	var started := Time.get_ticks_usec()
 	if version not in [1,3]: return fail("minimal_unsupported_codec")
@@ -71,6 +71,8 @@ func admit(text: String, source: CombatCharacterDefinitionResource, profile: Str
 	_metrics["cold_decode_us"] = Time.get_ticks_usec()-started
 	_admission_cold_us = _metrics.cold_decode_us
 	var b: Dictionary = _current.copy()
+	if CharacterSaveStorage.valid_compact_root(root):
+		if version!=3 or root != CharacterSaveStorage.compact_root().path_join(scope).path_join(String(b.epoch).sha256_text()): return fail("selected_instance_root_mismatch")
 	if _v3:
 		_lookup = V3.identities(b).ids
 	else:
@@ -89,7 +91,9 @@ func _open_runtime(starter: Dictionary, payload: Dictionary, new_run: bool, auth
 	var profile: String = payload.character_id
 	var root: String = _service.storage._root if _service != null else _root
 	_service = opened_service if opened_service != null else PlayableCharacterPersistence.new()
-	_service.storage = CharacterSaveStorage.new(root)
+	if root.is_empty(): return fail("invalid_compact_service_root")
+	_service.storage = CharacterSaveStorage.compact_writer_guard(root) if CharacterSaveStorage.valid_compact_root(root) else CharacterSaveStorage.new(root)
+	if _service.storage._root != root: return fail("compact_service_root_changed")
 	_service.source = _source
 	_service.profile_id = profile; _service.mode = scope
 	# Admission only: original hydration/derived-state rules, never a history
@@ -668,6 +672,7 @@ func _start_browser_next_source() -> Dictionary:
 	var result := _session.request_next_wave()
 	_browser_transition_dispatch = false
 	if _browser_phase.is_empty(): _browser_next = {}; return result
+	_browser_next["complete"] = _session.get_encounter_state()==ArenaCombatSession.ENCOUNTER_PLAYER_VICTORY
 	_browser_next["entry"] = _session.get_encounter_state() == ArenaCombatSession.ENCOUNTER_WAVE_TRANSITION_BLOCKED
 	_browser_next["revision"] = _gate.revision()
 	_browser_next["binding"] = V6.digest({"session":_session.get_state_snapshot(),"movement":_player.capture_wave_entry_motion()})
@@ -675,6 +680,10 @@ func _start_browser_next_source() -> Dictionary:
 
 func _continue_browser_next() -> Dictionary:
 	if _browser_next.session != _session or _browser_next.revision != _gate.revision() or _browser_next.binding != V6.digest({"session":_session.get_state_snapshot(),"movement":_player.capture_wave_entry_motion()}): return fail("browser_transition_runtime_changed_reload_required")
+	if _browser_next.get("complete",false):
+		if _current.copy().current.recovery.phase!="complete" or _session.get_encounter_state()!=ArenaCombatSession.ENCOUNTER_PLAYER_VICTORY:return fail("browser_completion_checkpoint_mismatch")
+		_browser_next={}
+		return _browser_result.duplicate(true)
 	if not _browser_next.entry:
 		# Original call stopped before registering/rolling the new wave. Retry
 		# that original API only after its actual prior checkpoint is secured.
@@ -724,7 +733,11 @@ func new_run(multiplier: int, confirmation: Callable) -> Dictionary:
 	var requested := ArenaRewardLedger.resolve_run_policy(_service.mode,multiplier)
 	if not requested.success: return requested
 	var authorization := _session.get_abandon_run_authorization()
-	if not authorization.success: return authorization
+	if not authorization.success:
+		if _session.get_encounter_state()!=ArenaCombatSession.ENCOUNTER_PLAYER_VICTORY or _current.copy().current.recovery.phase!="complete" or _service.recovery.get("phase")!="complete":return authorization
+		# The original service separately authorizes completed-circuit NEW RUN with
+		# an empty abandon checkpoint. Never fabricate unfinished-run permission.
+		authorization={"success":true,"checkpoint":{}}
 	var quote := {"checkpoint":authorization.checkpoint,"xp_multiplier":multiplier,"snapshot_digest":_current.json().sha256_text()}
 	var revision: int = _gate.revision()
 	if not confirmation.is_valid(): return fail("minimal_new_run_confirmation_required")

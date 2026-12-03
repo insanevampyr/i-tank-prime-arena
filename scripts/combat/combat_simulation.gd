@@ -3396,6 +3396,8 @@ func apply_authoritative_position(
 	var actor_key := String(actor_id)
 	if not _actor_states.has(actor_key):
 		return _failure("unknown_actor")
+	if _retired_actor_ids.has(actor_key): return _failure("actor_retired")
+	if _actor_states[actor_key].current_hpc != null and int(_actor_states[actor_key].current_hpc) <= 0: return _failure("actor_defeated")
 	if movement_cost_microfeet < 0:
 		return _failure("invalid_movement_cost")
 	_refresh_actor_movement_budgets()
@@ -3447,6 +3449,8 @@ func apply_authoritative_spatial_position(
 	var actor_key := String(actor_id)
 	if not _actor_states.has(actor_key):
 		return _failure("unknown_actor")
+	if _retired_actor_ids.has(actor_key): return _failure("actor_retired")
+	if _actor_states[actor_key].current_hpc != null and int(_actor_states[actor_key].current_hpc) <= 0: return _failure("actor_defeated")
 	if elevation_microfeet < 0 or movement_cost_microfeet < 0:
 		return _failure("invalid_spatial_movement")
 	_refresh_actor_movement_budgets()

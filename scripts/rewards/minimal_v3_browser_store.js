@@ -4,8 +4,8 @@
 (() => {
   'use strict';
   if (globalThis.ArenaV3Browser) return;
-  const PREFIX='itank-arena-disposable-v3-46j-', MAX=24*1024*1024;
-  const validName=n=>typeof n==='string'&&n.startsWith(PREFIX)&&/^[a-z0-9-]{1,160}$/.test(n);
+  const PREFIX='itank-arena-disposable-v3-46j-', PRODUCTION='itank-arena-compact-v3-', MAX=24*1024*1024;
+  const validName=n=>typeof n==='string'&&(n.startsWith(PREFIX)||n.startsWith(PRODUCTION))&&/^[a-z0-9-]{1,160}$/.test(n);
   const id=n=>typeof n==='string'&&/^[a-z0-9_-]{1,64}$/.test(n);
   const ok=(extra={})=>({success:true,state:'verified_committed',...extra});
   const error=(reason,name='Error')=>Object.assign(new Error(reason),{name});
@@ -44,6 +44,10 @@
       if(typeof head!=='string'||new TextEncoder().encode(head).length>65536||typeof text!=='string'||new TextEncoder().encode(text).length>MAX)throw error('transport_size_or_type');
       const outer=JSON.parse(head),h=JSON.parse(outer.body);
       if(outer.sha256!==await sha(outer.body)||h.format!=='itank_arena_disposable_v3_browser_head'||h.layout_version!==1||h.reader_version!==3||h.record_version!==3||h.profile!==profile||h.record_sha256!==await sha(text)||h.record_bytes!==new TextEncoder().encode(text).length)throw error('head_transport_binding');
+      if(this.database.startsWith(PRODUCTION)){
+        const body=JSON.parse(JSON.parse(text).body_json);
+        if(this.database!==PRODUCTION+h.namespace.replaceAll('_','-')+'-'+await sha(body.epoch))throw error('selected_instance_epoch_mismatch');
+      }
       return h;
     }
     async barrierAt(name){
@@ -96,10 +100,10 @@
     poll(key,job){const e=entries.get(key);if(!e||e.job!==job)return JSON.stringify(failed(error('stale_browser_job')));const v=e.value;if(v.state!=='pending'){e.job=null;e.value=null;}return JSON.stringify(v);},
     async dispose(key){const e=entries.get(key);if(!e)return;if(e.active)await e.active;await e.store.close();entries.delete(key);},
     // Diagnostic controls are available only on this always-disposable module.
-    fault(key,value){const e=entries.get(key);if(!e)return false;e.store.fault=value;return true;},
+    fault(key,value){const e=entries.get(key);if(!e)return false;if(e.store.database.startsWith(PRODUCTION))return false;e.store.fault=value;return true;},
     resume(key){const b=entries.get(key)?.store.barrier;if(b?.release)b.release();},
     status(key){const e=entries.get(key);return e?{jobs:e.job?1:0,active:!!e.active,leases:e.store.leases.size,barrier:e.store.barrier?.at||null}:null;},
     diagnostics(){return {stores:entries.size,jobs:[...entries.values()].filter(e=>e.job).length};},
-    testStore(name){return new Store(name);}
+    testStore(name){if(name.startsWith(PRODUCTION))throw error('test_database_required');return new Store(name);}
   };
 })();

@@ -1,7 +1,8 @@
 extends RefCounted
-# Disposable 46J transport + cold reader. No character mutation authority.
+# Compact v3 transport + cold reader. No character mutation authority.
 const V3 = preload("res://scripts/rewards/minimal_character_snapshot_v3.gd")
 const PREFIX := "itank-arena-disposable-v3-46j-"
+const PRODUCTION_PREFIX := "itank-arena-compact-v3-"
 const FORMAT := "itank_arena_disposable_v3_browser_head"
 const KEYS := ["format","layout_version","reader_version","record_version","profile","namespace","source_digest","epoch","sequence","commit_id","record_sha256","record_bytes"]
 var database := ""
@@ -18,8 +19,14 @@ var _repair := false
 var _raw := {}
 var _loaded := {}
 
+static func production_name(namespace_id:String,epoch:String)->String:
+	return PRODUCTION_PREFIX+namespace_id.replace("_","-")+"-"+epoch.sha256_text()
+
+func matches_instance(epoch:String)->bool:
+	return not database.begins_with(PRODUCTION_PREFIX) or database==production_name(scope,epoch)
+
 static func allowed(name: String) -> bool:
-	return name.begins_with(PREFIX) and name.length() <= 160 and name.to_lower() == name and name.replace("-","").is_valid_identifier()
+	return (name.begins_with(PREFIX) or name.begins_with(PRODUCTION_PREFIX)) and name.length() <= 160 and name.to_lower() == name and name.replace("-","").is_valid_identifier()
 
 func _init(name: String, definition: CombatCharacterDefinitionResource, identity: String, namespace_id: String) -> void:
 	if not OS.has_feature("web") or not allowed(name) or definition == null or not CharacterSaveStorage._valid_id(identity) or namespace_id not in ["normal","dev_normal"]: return
@@ -50,6 +57,7 @@ func poll(job: String) -> Dictionary:
 
 func head_text(snapshot: RefCounted, text: String) -> String:
 	var b: Dictionary = snapshot.copy()
+	if not matches_instance(b.epoch): return ""
 	var h := {"format":FORMAT,"layout_version":1,"reader_version":3,"record_version":3,"profile":profile,"namespace":scope,"source_digest":b.source_digest,"epoch":b.epoch,"sequence":b.sequence,"commit_id":b.last_operation_id,"record_sha256":text.sha256_text(),"record_bytes":text.to_utf8_buffer().size()}
 	var body := JSON.stringify(h,"",true,true)
 	return JSON.stringify({"body":body,"sha256":body.sha256_text()},"",true,true)
@@ -70,6 +78,7 @@ func decode_snapshot(response: Dictionary) -> Dictionary:
 	var text: String = raw.current if c else raw.replica
 	var decoded := V3.decode(text,source,profile,scope)
 	if not decoded.success: return decoded
+	if not matches_instance(decoded.snapshot.copy().epoch): return fail("selected_instance_epoch_mismatch")
 	if head_text(decoded.snapshot,text) != raw.head or (c and r and raw.current != raw.replica): return fail("head_record_conflict")
 	return {"success":true,"empty":false,"snapshot":decoded.snapshot,"text":text,"head_text":raw.head,"raw":raw.duplicate(true),"repair_current":not c,"repair_replica":not r}
 

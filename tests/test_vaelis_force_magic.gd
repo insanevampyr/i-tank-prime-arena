@@ -470,7 +470,7 @@ func _test_force_replay_and_digest() -> void:
 
 
 func _test_player_special_controls() -> void:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
@@ -672,7 +672,7 @@ func _find_partial_shield_absorption_session() -> ArenaCombatSession:
 
 
 func _controller_fixture(seed_value: int, player_character_id: StringName = Fixture.PLAYER_CHARACTER_GUARD) -> Dictionary:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:

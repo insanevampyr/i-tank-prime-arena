@@ -149,7 +149,7 @@ func _test_deterministic_snapshot_and_ui() -> void:
 	if tree == null:
 		_failures.append("SceneTree unavailable for Task 36C inventory UI coverage.")
 		return
-	var scene := (load("res://scenes/test_arena.tscn") as PackedScene).instantiate()
+	var scene := (load("res://scenes/legacy_arena.tscn") as PackedScene).instantiate()
 	tree.root.add_child(scene)
 	var controller := scene.get_node("CombatController") as ArenaCombatController
 	controller.press_encounter_control_for_testing()

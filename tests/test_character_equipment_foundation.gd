@@ -244,7 +244,7 @@ func _test_hazard_and_wall_authority() -> void:
 
 
 func _test_scene_and_floating_feedback_compatibility() -> void:
-	var packed: PackedScene = load("res://scenes/test_arena.tscn")
+	var packed: PackedScene = load("res://scenes/legacy_arena.tscn")
 	var scene := packed.instantiate()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:

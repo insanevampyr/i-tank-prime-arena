@@ -1,8 +1,9 @@
-"""Build the disposable native prerequisite with installed MSVC/SDK. No downloads.
+"""Build the compact native prerequisite with installed MSVC/SDK. No downloads.
 
 Development-only stdlib script. Runtime helper uses static CRT + Windows system
 APIs; no Python, shell, PowerShell, installed package or bundled DLL at runtime.
-Artifacts must stay in a dedicated TEMP directory, never the repository.
+Compilation stays in a dedicated TEMP directory. Explicit --package copies only
+the executable and checksum manifest to native/windows for application delivery.
 """
 import argparse
 import hashlib
@@ -13,7 +14,9 @@ import subprocess
 import tempfile
 
 
-def build(output: Path) -> Path:
+def build(output: Path, app_name: str = "ITank Prime Arena") -> Path:
+    if app_name != "ITank Prime Arena" and not (app_name.startswith("Arena46N-Isolated-") and app_name.replace("-", "").isalnum()):
+        raise ValueError("Unapproved helper application name")
     output = output.resolve()
     base = Path(tempfile.gettempdir()).resolve()
     if not output.is_relative_to(base) or not output.name.startswith("arena46i1_"):
@@ -35,6 +38,9 @@ def build(output: Path) -> Path:
     args = [str(compiler), "/nologo", "/W4", "/WX", "/O2", "/MT", "/utf-8", "/TC",
             "/DUNICODE", "/D_UNICODE", "/D_WIN32_WINNT=0x0A00", str(source),
             "/Fo" + str(output / "safe_head_replace.obj"), "/Fe" + str(exe)]
+    header=output/"arena_app.h"
+    header.write_text('#define ARENA_V3_APP_NAME L'+json.dumps(app_name)+'\n',encoding="utf-8")
+    args.append('/FI'+str(header))
     for include in [vc / "include", *(sdk / "Include" / sdk_version / name for name in ["ucrt", "shared", "um"])]:
         args += ["/I" + str(include)]
     args += ["/link", "/INCREMENTAL:NO", "/DYNAMICBASE", "/NXCOMPAT", "kernel32.lib"]
@@ -50,4 +56,13 @@ def build(output: Path) -> Path:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
-    build(parser.parse_args().output)
+    parser.add_argument("--app-name", default="ITank Prime Arena")
+    parser.add_argument("--package", action="store_true")
+    options = parser.parse_args()
+    exe = build(options.output,options.app_name)
+    if options.package:
+        import shutil
+        destination = Path(__file__).resolve().parents[2] / "native/windows"
+        destination.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(exe,destination/exe.name)
+        (destination/"helper.json").write_text(json.dumps({"version":1,"app_name":options.app_name,"sha256":hashlib.sha256(exe.read_bytes()).hexdigest(),"source_sha256":hashlib.sha256(Path(__file__).with_name("safe_head_replace.c").read_bytes()).hexdigest()}),encoding="utf-8")
